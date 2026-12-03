@@ -178,7 +178,6 @@ export default function SignInPage() {
                 id="code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={8}
                 required
                 value={token}
                 onChange={event => setToken(digitsFromOtpInput(event.target.value))}
