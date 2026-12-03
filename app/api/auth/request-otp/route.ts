@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { platformDataMode } from "@/lib/platform-env";
 import { requestEmailOtp } from "@/lib/supabase-auth-rest";
 import { normalizedAuthEmail } from "@/lib/auth-input";
+import { consumeOtpQuota } from "@/lib/auth-otp-limit";
 
 export async function POST(request: Request) {
   if (platformDataMode() !== "supabase") {
@@ -15,12 +16,29 @@ export async function POST(request: Request) {
   }
 
   try {
+    const permitted = await consumeOtpQuota("request", email, request);
+    if (!permitted) {
+      return NextResponse.json({ error: "Too many attempts. Please try again later." }, {
+        status: 429,
+        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      });
+    }
+  } catch {
+    return NextResponse.json({ error: "Verification service is temporarily unavailable." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  try {
     await requestEmailOtp(email);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    // Do not expose provider details that may reveal account existence.
+    void error;
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to send sign-in code." },
-      { status: 400 },
+      { error: "Unable to send a verification code right now. Please try again later." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
 }
