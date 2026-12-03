@@ -43,7 +43,7 @@ begin
       raise exception 'Invalid OTP quota bucket';
     end if;
     v_bucket := pg_catalog.to_timestamp(
-      pg_catalog.floor(pg_catalog.extract(epoch from v_now) / p_windows[i]) * p_windows[i]
+      pg_catalog.floor(extract(epoch from v_now) / p_windows[i]) * p_windows[i]
     );
     perform pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended(p_keys[i] || ':' || v_bucket::text, 0)
@@ -52,7 +52,7 @@ begin
 
   for i in 1..n loop
     v_bucket := pg_catalog.to_timestamp(
-      pg_catalog.floor(pg_catalog.extract(epoch from v_now) / p_windows[i]) * p_windows[i]
+      pg_catalog.floor(extract(epoch from v_now) / p_windows[i]) * p_windows[i]
     );
     select attempts into v_attempts
     from public.auth_otp_rate_buckets
@@ -64,7 +64,7 @@ begin
 
   for i in 1..n loop
     v_bucket := pg_catalog.to_timestamp(
-      pg_catalog.floor(pg_catalog.extract(epoch from v_now) / p_windows[i]) * p_windows[i]
+      pg_catalog.floor(extract(epoch from v_now) / p_windows[i]) * p_windows[i]
     );
     insert into public.auth_otp_rate_buckets(key_hash, window_start, attempts)
     values (p_keys[i], v_bucket, 1)
