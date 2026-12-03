@@ -46,11 +46,11 @@ function errorMessage(payload: Record<string, unknown>, fallback: string) {
   return fallback;
 }
 
-export async function requestEmailOtp(email: string) {
+export async function requestEmailOtp(email: string, captchaToken?: string) {
   const response = await fetch(authUrl("/otp"), {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({ email, create_user: true }),
+    body: JSON.stringify({ email, create_user: true, ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {}) }),
     cache: "no-store",
   });
   const payload = await parseJson(response);

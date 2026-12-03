@@ -1,3 +1,4 @@
+import { communityFreePreviewEnabled } from "./community-free-access.ts";
 import { entitlementEnforcementEnabled } from "./stripe-server.ts";
 import { listUserEntitlements } from "./supabase-rest-admin.ts";
 
@@ -10,6 +11,16 @@ export interface AccessState {
 }
 
 export async function getAccessState(userId: string, now = new Date()): Promise<AccessState> {
+  if (communityFreePreviewEnabled()) {
+    return {
+      enforcement: false,
+      paid: true,
+      productCode: "community-free-preview",
+      startsAt: null,
+      endsAt: null,
+    };
+  }
+
   const enforcement = entitlementEnforcementEnabled();
   if (!enforcement) {
     return {

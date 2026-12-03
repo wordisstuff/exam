@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { digitsFromOtpInput } from "@/lib/auth-input";
+import { TurnstileCaptcha } from "./TurnstileCaptcha";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -11,6 +13,8 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fromDemo, setFromDemo] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -25,7 +29,7 @@ export default function SignInPage() {
       const response = await fetch("/api/auth/request-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, captchaToken: captchaSiteKey ? captchaToken : undefined }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to send code.");
@@ -162,7 +166,8 @@ export default function SignInPage() {
                 placeholder="you@example.com"
                 autoFocus
               />
-              <button disabled={busy} className="btn primary mt-5 w-full disabled:opacity-50">
+              {captchaSiteKey && <div className="mt-4"><TurnstileCaptcha siteKey={captchaSiteKey} onToken={setCaptchaToken} /></div>}
+              <button disabled={busy || Boolean(captchaSiteKey && !captchaToken)} className="btn primary mt-5 w-full disabled:opacity-50">
                 {busy ? "Sending…" : "Send verification code"}
               </button>
             </form>
@@ -175,7 +180,7 @@ export default function SignInPage() {
                 autoComplete="one-time-code"
                 required
                 value={token}
-                onChange={event => setToken(event.target.value.replace(/D/g, ""))}
+                onChange={event => setToken(digitsFromOtpInput(event.target.value))}
                 className="input text-center text-xl tracking-[.35em]"
                 placeholder="123456"
                 autoFocus
