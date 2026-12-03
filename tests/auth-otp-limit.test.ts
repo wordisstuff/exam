@@ -54,3 +54,53 @@ test("enabled quota fails closed when mandatory secret is absent", async () => {
     else process.env.AUTH_RATE_LIMIT_SECRET = oldSecret;
   }
 });
+
+test("enabled quota sends only hashed identities to service-role RPC", async () => {
+  const prior = {
+    enabled: process.env.AUTH_OTP_RATE_LIMIT_ENABLED,
+    secret: process.env.AUTH_RATE_LIMIT_SECRET,
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    service: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+  const originalFetch = globalThis.fetch;
+  const calls: Array<{ uri: string; headers: Headers; body: Record<string, unknown> }> = [];
+  try {
+    process.env.AUTH_OTP_RATE_LIMIT_ENABLED = "true";
+    process.env.AUTH_RATE_LIMIT_SECRET = secret;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-example";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-example";
+    globalThis.fetch = async (input, init) => {
+      calls.push({
+        uri: String(input),
+        headers: new Headers(init?.headers),
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      });
+      return new Response("true", { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    assert.equal(await consumeOtpQuota("request", "learner@example.com", new Request("https://example.com")), true);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].uri, /\/rest\/v1\/rpc\/consume_auth_otp_quota$/);
+    assert.equal(calls[0].headers.get("authorization"), "Bearer service-example");
+    assert.equal(JSON.stringify(calls[0].body).includes("learner@example.com"), false);
+    assert.deepEqual(calls[0].body.p_limits, [300, 3, 10]);
+    globalThis.fetch = async () => new Response("false", { status: 200, headers: { "Content-Type": "application/json" } });
+    assert.equal(await consumeOtpQuota("request", "learner@example.com", new Request("https://example.com")), false);
+    globalThis.fetch = async () => new Response('{"message":"offline"}', { status: 503 });
+    await assert.rejects(consumeOtpQuota("request", "learner@example.com", new Request("https://example.com")), /store unavailable/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    const pairs = [
+      ["AUTH_OTP_RATE_LIMIT_ENABLED", prior.enabled],
+      ["AUTH_RATE_LIMIT_SECRET", prior.secret],
+      ["NEXT_PUBLIC_SUPABASE_URL", prior.url],
+      ["NEXT_PUBLIC_SUPABASE_ANON_KEY", prior.anon],
+      ["SUPABASE_SERVICE_ROLE_KEY", prior.service],
+    ] as const;
+    for (const [name, value] of pairs) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
