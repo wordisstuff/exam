@@ -3,14 +3,7 @@ import { NextResponse } from "next/server";
 import { setAuthCookies } from "@/lib/auth-cookies";
 import { platformDataMode } from "@/lib/platform-env";
 import { displayNameFromUser, verifyEmailOtp } from "@/lib/supabase-auth-rest";
-
-function validEmail(value: unknown): value is string {
-  return typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
-
-function validToken(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9]{6,8}$/.test(value.trim());
-}
+import { normalizedAuthEmail, normalizedAuthCode } from "@/lib/auth-input";
 
 export async function POST(request: Request) {
   if (platformDataMode() !== "supabase") {
@@ -18,12 +11,14 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null) as { email?: unknown; token?: unknown } | null;
-  if (!validEmail(body?.email) || !validToken(body?.token)) {
+  const email = normalizedAuthEmail(body?.email);
+  const token = normalizedAuthCode(body?.token);
+  if (!email || !token) {
     return NextResponse.json({ error: "Enter a valid email and verification code." }, { status: 400 });
   }
 
   try {
-    const session = await verifyEmailOtp(body.email.trim().toLowerCase(), body.token.trim());
+    const session = await verifyEmailOtp(email, token);
     const store = await cookies();
     setAuthCookies(store, session);
     return NextResponse.json({
