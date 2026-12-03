@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { digitsFromOtpInput } from "@/lib/auth-input";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -173,9 +174,10 @@ export default function SignInPage() {
                 id="code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                maxLength={8}
                 required
                 value={token}
-                onChange={event => setToken(event.target.value.replace(/D/g, ""))}
+                onChange={event => setToken(digitsFromOtpInput(event.target.value))}
                 className="input text-center text-xl tracking-[.35em]"
                 placeholder="123456"
                 autoFocus
