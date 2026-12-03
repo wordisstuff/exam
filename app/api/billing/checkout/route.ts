@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { platformDataMode } from "@/lib/platform-env";
 import { currentUser } from "@/lib/server-auth";
 import { createStripeCheckout } from "@/lib/stripe-server";
+import { communityFreePreviewEnabled } from "@/lib/community-free-access";
 
 export async function POST() {
+  if (communityFreePreviewEnabled()) {
+    return NextResponse.json({ error: "Payments are disabled in the free community Preview." }, { status: 409 });
+  }
   if (platformDataMode() !== "supabase") {
     return NextResponse.json({ error: "Billing is not enabled." }, { status: 409 });
   }
