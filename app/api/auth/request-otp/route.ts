@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { platformDataMode } from "@/lib/platform-env";
 import { requestEmailOtp } from "@/lib/supabase-auth-rest";
-
-function validEmail(value: unknown): value is string {
-  return typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
+import { normalizedAuthEmail } from "@/lib/auth-input";
 
 export async function POST(request: Request) {
   if (platformDataMode() !== "supabase") {
@@ -12,12 +9,13 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null) as { email?: unknown } | null;
-  if (!validEmail(body?.email)) {
+  const email = normalizedAuthEmail(body?.email);
+  if (!email) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
   try {
-    await requestEmailOtp(body.email.trim().toLowerCase());
+    await requestEmailOtp(email);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
