@@ -57,7 +57,7 @@ begin
     select attempts into v_attempts
     from public.auth_otp_rate_buckets
     where key_hash = p_keys[i] and window_start = v_bucket;
-    if pg_catalog.coalesce(v_attempts, 0) >= p_limits[i] then
+    if coalesce(v_attempts, 0) >= p_limits[i] then
       return false;
     end if;
   end loop;
