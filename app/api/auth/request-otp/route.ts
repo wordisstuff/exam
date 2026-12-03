@@ -9,10 +9,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Server auth is not enabled." }, { status: 409 });
   }
 
-  const body = await request.json().catch(() => null) as { email?: unknown } | null;
+  const body = await request.json().catch(() => null) as { email?: unknown; captchaToken?: unknown } | null;
   const email = normalizedAuthEmail(body?.email);
   if (!email) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+
+  const captchaToken = typeof body?.captchaToken === "string" && body.captchaToken.length <= 4096
+    ? body.captchaToken
+    : undefined;
+  if (process.env.AUTH_CAPTCHA_REQUIRED === "true" && (!captchaToken || captchaToken.length < 20)) {
+    return NextResponse.json({ error: "Complete the human verification first." }, { status: 400 });
   }
 
   try {
@@ -31,7 +38,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await requestEmailOtp(email);
+    await requestEmailOtp(email, captchaToken);
     return NextResponse.json({ ok: true });
   } catch (error) {
     // Do not expose provider details that may reveal account existence.
